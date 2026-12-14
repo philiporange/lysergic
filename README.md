@@ -1,55 +1,76 @@
 # Lysergic
 
-Lysergic is a directory scanning tool. It allows you to analyze file systems, compute file hashes, and extract metadata. It includes support for multi-threading and optional Magika integration for file type detection, plus basic embedded media metadata extraction.
+Lysergic is a directory scanning tool that walks a directory tree, computes file hashes (MD5, SHA1, SHA256), and optionally collects filesystem metadata, Magika file-type classifications, and embedded media tags. It provides both a command-line interface (`lsd`) and a Python API (`lysergic.LSD`).
 
 ## Installation
 
-You can install Lysergic using pip:
+Requires Python 3.6+. Install with pip:
 
 ```bash
 pip install lysergic
 ```
 
-For Magika support, install with the 'magika' extra:
+Optional extras enable file-type detection and embedded media metadata extraction:
 
 ```bash
-pip install lysergic[magika]
+pip install "lysergic[magika]"               # Magika file-type detection
+pip install "lysergic[media]"                # mutagen: MP3/ID3, MP4/M4A/M4B, FLAC/OGG/Opus, APE, WAV, MOV
+pip install "lysergic[video]"                # pymediainfo: MKV, MP4, MOV
+pip install "lysergic[ebooks]"               # ebooklib: EPUB
+pip install "lysergic[media,video,ebooks]"   # all media extractors
 ```
 
-### Optional metadata extractors
+## Quick Start
 
-Lysergic can extract some embedded metadata from media files. Install extras to enable:
+Scan a directory from the command line using `lsd`:
 
 ```bash
-pip install lysergic[media]       # mutagen: MP3/ID3, MP4/M4A/M4B, FLAC/OGG/Opus, APE, WAV
-pip install lysergic[video]       # pymediainfo: MKV (and enrich MP4/MOV)
-pip install lysergic[ebooks]      # ebooklib: EPUB
+lsd /path/to/directory
 ```
 
-Or install all media support at once:
+Scan with 4 threads, filesystem and media metadata, Magika detection, and gzip-compressed JSON Lines output:
 
 ```bash
-pip install lysergic[media,video,ebooks]
+lsd /home/user/documents -o output.jsonl.gz -c -m -t 4 --magika
 ```
 
-Then run with `--metadata` to include both filesystem metadata **and** embedded media tags:
+### Command Line Options
 
-```bash
-lsd ~/media --metadata
-```
+- `-o, --output FILE`: Write JSON Lines output to `FILE` (default: pretty-printed JSON to stdout)
+- `-c, --compress`: Compress output with gzip (used with `-o`; the filename is used as given)
+- `-m, --metadata`: Include filesystem metadata and, if optional dependencies are installed, embedded media tags
+- `-t, --threads N`: Number of worker threads (default: `1`)
+- `--magika`: Use Magika for file-type detection
+- `--eta`: Estimate total processing time from a random sample instead of running a full scan
+- `--no-progress`: Disable progress bars
+- `--salt STRING`: Salt to prepend to file contents before hashing
+- `--disable-hashing`: Skip computing file hashes
 
-**Example output with media tags:**
+### Example Output
+
+Running `lsd ~/media --metadata` produces records such as:
+
 ```json
 {
   "relative_path": "song.mp3",
   "size": 5242880,
   "extension": "mp3",
-  "metadata": { ... },
+  "hashes": {
+    "md5": "...",
+    "sha1": "...",
+    "sha256": "..."
+  },
+  "metadata": {
+    "created": "Mon Jan  1 12:00:00 2024",
+    "last_modified": "Mon Jan  1 12:00:00 2024",
+    "last_accessed": "Mon Jan  1 12:00:00 2024",
+    "owner": 1000,
+    "group": 1000,
+    "permissions": "644"
+  },
   "media_tags": {
     "container": "mp3",
     "tag_format": "id3",
-    "duration_ms": 213045,
-    "has_cover_art": true,
     "fields": {
       "title": "Song Title",
       "artist": "Artist Name",
@@ -57,60 +78,36 @@ lsd ~/media --metadata
       "track": 1,
       "track_total": 12,
       "date": "2024"
-    }
+    },
+    "duration_ms": 213045,
+    "has_cover_art": true
   }
 }
 ```
 
-## Command Line Usage
-
-After installation, you can use Lysergic from the command line with the `lsd` command:
-
-```bash
-lsd /path/to/directory
-```
-
-Optional arguments:
-
-- `-o, --output FILE`: Specify output file (default: stdout)
-- `-c, --compress`: Compress output with gzip
-- `-m, --metadata`: Include filesystem metadata and (if optional deps are installed) embedded media tags
-- `-t, --threads N`: Number of threads to use (default: 1)
-- `--magika`: Use Magika for file type detection
-- `--eta`: Estimate processing time
-- `--no-progress`: Disable progress bars
-- `--salt STRING`: Salt to prepend to file contents before hashing
-
-Example:
-
-```bash
-lsd /home/user/documents -o output.jsonl -c -m -t 4 --magika
-```
-
-This command will scan the `/home/user/documents` directory, include metadata, use 4 threads, enable Magika, and save the compressed output to `output.jsonl.gz`.
-
-## Python Module Usage
-
-You can also use Lysergic as a Python module in your scripts:
+## Python Usage
 
 ```python
 from lysergic import LSD
 
-# Initialize LSD
 lsd = LSD("/path/to/directory", include_metadata=True, num_threads=4, use_magika=True)
 
-# Process the directory and iterate over results
+# Iterate over file records
 for file_info in lsd.process_directory():
     print(file_info)
 
-# Or process and save to a file
-lsd.process_and_save("output.jsonl", compress=True)
+# Or write JSON Lines to a file
+lsd.process_and_save("output.jsonl.gz", compress=True)
 
 # Estimate processing time
 estimate = lsd.estimate_processing_time()
 print(f"Estimated time: {LSD.format_time(estimate['total_estimated_time'])}")
 ```
 
-## License
+## Project Structure
 
-This project is licensed under the Creative Commons Zero v1.0 Universal (CC0-1.0) License. This means you can copy, modify, distribute, and perform the work, even for commercial purposes, all without asking permission.
+- `lysergic/lysergic.py`: Core `LSD` scanner class and `lsd` CLI entry point (`main`).
+- `lysergic/extractors.py`: Pluggable media metadata extractor registry (`MutagenAudioExtractor`, `MediaInfoVideoExtractor`, `EpubExtractor`).
+- `lysergic/test_lysergic.py`: Unit tests for `LSD`.
+
+See `USAGE.md` for full CLI flags, output schema, Python API details, and troubleshooting.

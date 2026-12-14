@@ -259,5 +259,4 @@ Lysergic reads no environment variables and no config files. All settings are th
 
 - `setup.py` imports `lysergic`, which imports `tqdm` at import time, so installing from source fails if `tqdm` is not already present in the build environment.
 - `requirements.txt` contains the line `magika>=0.1.0; extra == 'magika'`, which is extras syntax and not valid in a plain requirements file; the mutagen, pymediainfo and ebooklib dependencies are not listed there.
-- `README.md` documents `--eta` and the other options but omits `--disable-hashing`; this file follows the code.
 - Any unreadable file aborts the whole scan (see Troubleshooting).
